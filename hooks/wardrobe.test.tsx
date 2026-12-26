@@ -181,7 +181,9 @@ test('what he wears only ever comes on top of him, stays inside his space, and i
       const isUnderCap = name.startsWith('spent') && same(outfit, { hat: 'santa' })
       // Peeking over the edge he hardly shows at all.
       const isPeeking = name.startsWith('Hides')
-      if (!isHidden && !isFaceless && !isUnderCap && !isPeeking) expect([name, outfit, parts.length > bare.length]).toEqual([name, outfit, true])
+      // Only with nothing on his head does he put on a fedora.
+      const hasNoFedora = name.startsWith('Moonwalks')
+      if (!isHidden && !isFaceless && !isUnderCap && !isPeeking && !hasNoFedora) expect([name, outfit, parts.length > bare.length]).toEqual([name, outfit, true])
     }
   }
 })

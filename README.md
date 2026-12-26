@@ -89,7 +89,7 @@ Each response gets one of five computers at random, and he keeps it until the wo
 
 With no minis about and a wide enough window, these two take him right across to where they would be:
 
-![Clawd puts on one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
+![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
 
 ![Clawd trips over nothing, looks round to see who saw, and whistles his way home](docs/trip.gif)
 

@@ -8,6 +8,7 @@ import { begin, betweenOf, dropOf, hear, idleOf, isAway, move, tick, timeOf } fr
 import type { Live } from './motion'
 import { frame, HEIGHT, HELPER_WIDTH, PER_COLUMN, PER_ROW, WIDTH } from './scenes'
 import type { Part } from './scenes'
+import { everyoneFrom } from './wardrobe'
 
 // Two of his idles take him out of his own place, to where the minis would be.
 
@@ -127,4 +128,11 @@ test('a click finds him wherever he is, and the right button too', () => {
       expect([wander.name, button, x < ROOM * HELPER_WIDTH, isGreeting(live), opened]).toEqual([wander.name, button, true, button === 'left', button === 'right' ? 1 : 0])
     }
   }
+})
+
+test('he moonwalks in a fedora, unless he has something on his head already', () => {
+  const which = IDLES.findIndex(({ name }) => name === 'Moonwalks')
+  const hasFedora = (him: object): boolean =>
+    frame('idle', 0, 0, undefined, undefined, 0, { which, t: 50 }, false, { outfit: everyoneFrom({ him }).him, cap: 0 }).some(([, , w, h, color]) => w === 28 && h === 2 && color === '#4a4a52')
+  expect([{}, { clothes: 'suit' }, { hat: 'bowler' }, { clothes: 'ghost' }].map(hasFedora)).toEqual([true, true, false, false])
 })

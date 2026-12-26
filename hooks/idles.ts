@@ -1,4 +1,4 @@
-import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, r, RED, stub, times, within } from './pixels'
+import { BLUE, body, CLAY, dressed, ease, edge, eyes, GOLD, GRAY, GREEN, HAND, hand, INK, legs, LINE, paint, PALE, PAPER, pick, put, r, RED, stub, times, within } from './pixels'
 import type { Look } from './pixels'
 
 /**
@@ -116,7 +116,7 @@ const walking = (t: number, isWalking: boolean): readonly [number, number, numbe
 // ---- The moonwalk ----
 
 /** When he has his shoes and his glove on and sets off, and when he is back. */
-const [SETS_OFF, IS_BACK] = [12, 92] as const
+const [SETS_OFF, IS_BACK] = [12, 85] as const
 /** How much of each crossing he glides. For the rest of it he spins round to face the other way. */
 const GLIDES = 0.78
 /** Once there and back if there is somewhere to go, and otherwise a few times on the spot. */
@@ -132,7 +132,7 @@ const moonwalkAt = (t: number, free: number): number => {
   const [n, p] = crossing(t, free)
   const gone = ease(p, 0, GLIDES)
 
-  return -Math.min(140, 12 + free) * (n % 2 === 0 ? gone : 1 - gone)
+  return -(free > 0 ? Math.min(140, 12 + free) : 7) * (n % 2 === 0 ? gone : 1 - gone)
 }
 const twinkle = (x: number, y: number, isBig: boolean): void => {
   r(x, y, 1, 1, PAPER)
@@ -142,6 +142,19 @@ const twinkle = (x: number, y: number, isBig: boolean): void => {
   r(x, y - 2, 1, 2, GOLD)
   r(x, y + 1, 1, 2, GOLD)
 }
+/** Black, but light enough to show on black. */
+const FELT = '#4a4a52'
+/** A fedora on a head whose top left is there, pinched at the front, its brim a little over his forehead. */
+const fedora = (x: number, y: number): void => {
+  r(x + 5, y - 7, 6, 1, FELT)
+  r(x + 13, y - 7, 6, 1, FELT)
+  r(x + 4, y - 6, 16, 5, FELT)
+  r(x + 11, y - 6, 2, 1, INK)
+  r(x + 4, y - 3, 16, 2, INK)
+  r(x - 2, y - 1, 28, 2, FELT)
+  put(x - 2, y - 1, 6, 0.5, GRAY)
+  put(x + 20, y - 1, 6, 0.5, GRAY)
+}
 const moonwalk = (t: number, free: number): void => {
   const dx = moonwalkAt(t, free)
   const [n, p] = crossing(t, free)
@@ -149,7 +162,7 @@ const moonwalk = (t: number, free: number): void => {
   const isGliding = isOff && p < GLIDES
   // He faces away from where he is going, which is the whole trick.
   const faces = n % 2 === 0 ? 1 : -1
-  const has = during(t, 2, 109, 6) * paint.into
+  const has = during(t, 2, 108, 5) * paint.into
   // One foot lies flat and slides back under him, while the other is up on its toe.
   const steps = Math.abs(dx) / (free > 0 ? 9 : 3)
   const slides = Math.floor(steps) % 2
@@ -157,9 +170,9 @@ const moonwalk = (t: number, free: number): void => {
   const foot = (side: number): number => (isGliding ? faces * (side === slides ? by : -by) : 0)
   const onToe = (side: number): number => (isGliding && side !== slides ? 1 : 0)
   // At the end he is up on all his toes, with his glove in the air.
-  const pose = during(t, IS_BACK, 105, 3)
-  const right = 10 * pose
-  const squash = -3 * pose
+  const pose = during(t, IS_BACK, 110, 6)
+  const right = 9 * pose
+  const squash = -2 * pose
   const lean = isGliding ? faces * during(p, 0, GLIDES, 0.12) : 0
   const it: Pose = {
     dx,
@@ -168,8 +181,8 @@ const moonwalk = (t: number, free: number): void => {
     squash,
     ex: isGliding ? 3 * faces : 0,
     ey: isIn(t, 3, 11) ? 3 : 0,
-    look: pose > 0.5 ? 'happy' : 'open',
-    feet: pose > 0.5 ? [1, 1, 1, 1] : [onToe(0), onToe(1), onToe(0), onToe(1)],
+    look: pose > 0.35 ? 'happy' : 'open',
+    feet: pose > 0.6 ? [1, 1, 1, 1] : [onToe(0), onToe(1), onToe(0), onToe(1)],
     slid: [foot(0), foot(1), foot(0), foot(1)],
     shoe: (x, up) => {
       const high = Math.round(3 * has)
@@ -183,10 +196,22 @@ const moonwalk = (t: number, free: number): void => {
       if (high === 3) r(faces > 0 ? x + 2 : x - 1, 46, 1, 1, PALE)
     },
   }
+  // His hat drops onto his head, and is off over the top again at the end, unless he has something on there already. Called
+  // away, he lets it slip down behind him, or it goes back up if it had only just come.
+  // It is big, so it goes at an even pace, or it would jump.
+  const high = 30 * Math.max(0, 1 - (t - 1) / 10, (t - 96) / 10)
+  const gone = Math.acos(2 * paint.into - 1) / Math.PI
+  const isBehind = gone > 0 && high <= 10
+  const wear = (): void => {
+    if (dressed.hat !== undefined || high >= 30) return
+    fedora(12 + Math.round((dx + lean) * paint.into), 28 + Math.round(squash * paint.into - high + (isBehind ? high + 9 : high - 30) * gone))
+  }
+  if (isBehind) wear()
   // Round once at each end if he has gone anywhere, and only a glance the other way if not.
   const spin = isOff && free > 0 && p >= GLIDES ? (p - GLIDES) / (1 - GLIDES) : 0
   if (spin > 0) turning((spin < 0.5 ? spin * 48 : (spin - 1) * 48) * faces * paint.into, it)
   else him(it)
+  if (!isBehind) wear()
 
   // One glove only. It goes on from his fingertips.
   const wide = Math.round(4 * has)
@@ -200,7 +225,7 @@ const moonwalk = (t: number, free: number): void => {
   const glint = Math.floor(t / 2)
   r(x + pick([0, 2, 1, 3], glint), y + pick([0, 2, 3, 1], glint), 1, 1, BLUE)
   r(x + pick([3, 1, 2, 0], glint), y + pick([2, 0, 1, 3], glint), 1, 1, GOLD)
-  if (into === 1 && (isIn(t, 8, 11) || isIn(t, 96, 102))) twinkle(x + 3, y - 3, isIn(t, 9, 10) || isIn(t, 97, 101))
+  if (into === 1 && (isIn(t, 8, 11) || isIn(t, 92, 96))) twinkle(x + 3, y - 3, isIn(t, 9, 10) || isIn(t, 93, 95))
 }
 
 // ---- The trip ----
