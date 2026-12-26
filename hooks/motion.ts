@@ -43,7 +43,9 @@ export const PAUSE_FOR = 300
 const ASLEEP_AFTER = 3000
 /** Tenths of a second until he first finds something to do, counted from the end of a response, and between one and the next. */
 const FIRST_IDLE = 40
-const IDLE_GAP = 400
+// TESTING ONLY, to be reverted: just the two newest idles, in turn, five seconds apart instead of forty.
+const IDLE_GAP = 50
+const TRIED = ['Moonwalks', 'Trips over nothing']
 /** He does this many other things before he does the same one again. */
 const REMEMBERS = 12
 
@@ -361,7 +363,7 @@ const passTime = (live: Live, isWatched: boolean, room: number): void => {
     live.untilIdle = IDLE_GAP
   } else if (live.untilIdle > 0) live.untilIdle -= 1
   else if (isWatched) {
-    const fresh = IDLES.map((_, i) => i).filter(i => !live.lately.includes(i))
+    const fresh = IDLES.flatMap(({ name }, i) => (TRIED.includes(name) && live.lately[0] !== i ? [i] : []))
     const which = fresh[Math.floor(Math.random() * fresh.length)] ?? 0
     // He only goes where the minis would be while there are none.
     live.idle = { which, t: 0, free: live.helpers.length === 0 ? room * HELPER_WIDTH : 0 }
