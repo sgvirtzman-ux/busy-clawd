@@ -41,10 +41,12 @@ type Pose = {
   /** How far each foot has slid along from under him, and what he has on it. */
   slid?: readonly [number, number, number, number]
   shoe?: (x: number, up: number) => void
+  /** How flat on his face he lies, from 0 to 1, with his feet out behind him to the right. */
+  flat?: number
   /** How far his mouth is open, and where the top of it is, if nothing is in its way there. */
   mouth?: readonly [size: number, y: number]
 }
-export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0], slid = [0, 0, 0, 0], shoe, mouth }: Pose = {}): void => {
+export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0], slid = [0, 0, 0, 0], shoe, flat = 0, mouth }: Pose = {}): void => {
   const { into } = paint
   const at = (dx + lean) * into
   const give = Math.round(squash * into)
@@ -54,15 +56,21 @@ export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash
     r(x, 43, 2, 5 - up, CLAY)
     shoe?.(x, up)
   })
-  stub(8 + at, 36 - left * into + give)
-  stub(35 + at, 36 - right * into + give, true)
-  body(12 + at, 28 + give, 16 - give)
+  const lies = flat * into
+  /** Somewhere on him as he stands, on its way to where it is as he lies there. */
+  const to = (stands: number, down: number): number => stands + (down - stands) * lies
+  const top = Math.round(to(28 + give, 40))
+  if (lies > 0.5) [41, 45].forEach(y => r(36 + at, y, (lies - 0.5) * 12, 2, CLAY))
+  stub(8 + at, to(36 - left * into + give, 44))
+  // This one is under him then.
+  stub(to(35, 29) + at, to(36 - right * into + give, 44), true)
+  body(12 + at, top, Math.round(to(44, 48)) - top)
   // It is under whatever is on his face.
   if (mouth !== undefined && dressed.isCovered !== true) {
     const [size, y] = mouth
     r(24 - size / 2, dressed.mouth === undefined ? y : 28 + give + dressed.mouth - size, size, size, INK)
   }
-  if (look !== 'none') eyes(16 + at + ex * into, 32 + give + ey * into, into < 0.5 ? 'open' : look, 14)
+  if (look !== 'none') eyes(16 + at + ex * into, top + 4 - Math.round(2 * lies) + ey * into, into < 0.5 ? 'open' : look, 14)
 }
 /** Something he has with him, which goes down behind the message box as he puts it away, or off over the top. */
 const thing = (draw: () => void, away = 24): void => {
@@ -230,38 +238,54 @@ const moonwalk = (t: number, free: number): void => {
 
 // ---- The trip ----
 
-const TRIPS = 34
+/** When he trips, hits the floor, and starts to get up, and when he sets off home. */
+const [TRIPS, LANDS, GETS_UP, GOES_HOME] = [23, 32, 43, 80] as const
 /** With nowhere to go he only takes a step or two, and manages it all the same. */
-const tripsFrom = (free: number): number => (free > 0 ? 2 : 26)
+const tripsFrom = (free: number): number => (free > 0 ? 2 : 15)
 const tripAt = (t: number, free: number): number => {
   const from = tripsFrom(free)
   const far = free > 0 ? Math.min(70, 1 + free) : 4
   // Further than he meant to.
-  const lurch = (free > 0 ? 8 : 5) * (1 - (1 - Math.max(0, Math.min(1, (t - TRIPS) / 6))) ** 2)
+  const lurch = (free > 0 ? 8 : 5) * (1 - (1 - Math.max(0, Math.min(1, (t - TRIPS) / 7))) ** 2)
+  const walked = 1 - (1 - Math.min(1, Math.max(0, t - from) / (TRIPS - from))) ** 1.2
 
-  return -far * (1 - (1 - Math.min(1, Math.max(0, t - from) / (TRIPS - from))) ** 1.2) * (1 - ease(t, 80, 107)) - lurch * (1 - ease(t, 80, 107))
+  return -(far * walked + lurch) * (1 - ease(t, GOES_HOME, 107))
+}
+/** How flat on the floor he is, from 0 to 1: down faster and faster, a small bounce, and slowly up again. */
+const flatAt = (t: number): number => {
+  const fall = Math.max(0, Math.min(1, (t - LANDS + 4) / 4)) ** 2
+  const bounce = isIn(t, LANDS, LANDS + 3) ? 0.2 * Math.sin(((t - LANDS) / 3) * Math.PI) : 0
+
+  return (fall - bounce) * (1 - ease(t, GETS_UP, GETS_UP + 7))
 }
 const trip = (t: number, free: number): void => {
   const dx = tripAt(t, free)
-  const isFalling = isIn(t, TRIPS, 42)
-  const over = ease(t, TRIPS - 1, TRIPS + 3) - ease(t, 40, 44)
-  const flail = isFalling ? 3 * wave(t, 2.5) : 0
-  const isHome = t >= 80
+  const isStumbling = isIn(t, TRIPS, LANDS - 2)
+  const over = ease(t, TRIPS - 1, TRIPS + 3) - ease(t, LANDS - 3, LANDS)
+  const flail = isStumbling ? 3 * wave(t, 2.5) * over : 0
   // It never happened. He looks to see whether anyone saw, has a word with the floor, and whistles all the way home.
-  const ex = isIn(t, 1, TRIPS) ? -3 : isIn(t, 49, 55) ? -3 : isIn(t, 57, 63) ? 3 : isIn(t, 66, 74) ? 3 : isIn(t, 79, 107) ? 3 : 0
+  const ex = isIn(t, 1, TRIPS) ? -3 : isIn(t, 54, 60) ? -3 : isIn(t, 61, 67) ? 3 : isIn(t, 69, 75) ? 3 : isIn(t, GOES_HOME - 1, 107) ? 3 : 0
   him({
     dx,
     ex,
-    ey: isFalling ? 2 : isIn(t, 66, 74) ? 3 : isIn(t, 81, 105) ? -1 : 0,
-    look: isIn(t, 55, 57) || isIn(t, 64, 66) ? 'shut' : isIn(t, 74, 79) ? 'happy' : 'open',
+    ey: isStumbling ? 2 : isIn(t, 69, 75) ? 3 : isIn(t, 81, 105) ? -1 : 0,
+    // He lies there for a moment before he opens his eyes.
+    look: isIn(t, LANDS - 1, GETS_UP - 4) || isIn(t, 60, 61) || isIn(t, 67, 69) ? 'shut' : isIn(t, 75, 79) ? 'happy' : 'open',
     lean: -3 * over,
-    squash: 4 * over - 2 * during(t, 43, 50, 2),
+    squash: 4 * over - 2 * during(t, 49, 55, 2),
     left: 9 * over + flail,
     right: 9 * over - flail,
-    slid: [0, 0, 0, isFalling ? -1 : 0],
-    feet: isFalling ? [0, 0, 3 - (Math.floor(t) % 2) * 2, 3] : walking(t, isIn(t, tripsFrom(free), TRIPS) || isIn(t, 81, 106)),
+    slid: [0, 0, 0, isStumbling ? -1 : 0],
+    feet: isStumbling ? [0, 0, 3 - (Math.floor(t) % 2) * 2, 3] : walking(t, isIn(t, tripsFrom(free), TRIPS) || isIn(t, 81, 106)),
+    flat: flatAt(t),
   })
-  if (isHome) {
+  // Dust flies up on either side of him.
+  if (isIn(t, LANDS, LANDS + 6) && paint.into === 1) {
+    const u = (t - LANDS) / 6
+    const size = u > 0.6 ? 1 : 2
+    ;([[-1, 5, 3], [-1, 9, 7], [1, 5, 4], [1, 9, 8]] as const).forEach(([side, out, up]) => r(24 + dx + side * (19 + out * u * 0.4) - (side < 0 ? size : 0), 45 - up * Math.sin(u * 2.4), size, size, LINE))
+  }
+  if (t >= GOES_HOME) {
     ;[80, 91].forEach((from, i) => {
       const u = t - from
       if (u > 0 && u < 14 && paint.into > 0.5) note(41 + dx * paint.into + i * 2 + wave(u, 9), 29 - u * 0.7, u > 1.5 && u < 12.5 && paint.into === 1)

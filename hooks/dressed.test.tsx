@@ -243,7 +243,9 @@ const look = (): Found => {
         if (Object.keys(outfit).length > 1 || accessory === 'bird' || ON_HIS_FACE.has(accessory ?? '')) continue
         const sleeves = sleevesIn(parts)
         const rest = worn.filter(part => !sleeves.includes(part))
-        const isWhole = swap === undefined && cap === 0 && name !== 'Turns round' && rest.length > 0
+        // As he falls over, the bottom of his clothes goes out of sight as well.
+        const isDown = name === 'Trips over nothing' && body[1] > 32
+        const isWhole = swap === undefined && cap === 0 && name !== 'Turns round' && !isDown && rest.length > 0
         if (!isWhole) {
           was.delete(what)
           continue

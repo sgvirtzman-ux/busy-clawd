@@ -136,3 +136,12 @@ test('he moonwalks in a fedora, unless he has something on his head already', ()
     frame('idle', 0, 0, undefined, undefined, 0, { which, t: 50 }, false, { outfit: everyoneFrom({ him }).him, cap: 0 }).some(([, , w, h, color]) => w === 28 && h === 2 && color === '#4a4a52')
   expect([{}, { clothes: 'suit' }, { hat: 'bowler' }, { clothes: 'ghost' }].map(hasFedora)).toEqual([true, true, false, false])
 })
+
+test('when he trips he ends up flat on the floor, lies there, and gets up again', () => {
+  const which = IDLES.findIndex(({ name }) => name === 'Trips over nothing')
+  for (const room of [0, ROOM]) {
+    const tops = Array.from({ length: 111 }, (_, t) => bodyOf(frame('idle', 0, 0, undefined, { helpers: [], room }, 0, { which, t, free: room * HELPER_WIDTH }))?.[1])
+    // Half as high as he stands, for the best part of a second.
+    expect([room, Math.max(...tops.map(top => top ?? 0)), tops.filter(top => top === 40).length >= 8, tops.at(-1)]).toEqual([room, 40, true, 28])
+  }
+})

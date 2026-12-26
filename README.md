@@ -91,7 +91,7 @@ With no minis about and a wide enough window, these two take him right across to
 
 ![Clawd puts on a fedora, one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
 
-![Clawd trips over nothing, looks round to see who saw, and whistles his way home](docs/trip.gif)
+![Clawd trips over nothing, falls flat on his face, gets up, looks round to see who saw, and whistles his way home](docs/trip.gif)
 
 </details>
 
