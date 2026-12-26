@@ -75,17 +75,23 @@ Each response gets one of five computers at random, and he keeps it until the wo
 <td align="center" width="33%"><img src="docs/usage.gif" alt="Clawd in a nightcap sips cocoa"><br><b>Out of usage</b><br>Nightcap and cocoa</td>
 </tr>
 <tr>
-<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 24 small idles, every 40 seconds or so</td>
+<td align="center"><img src="docs/idle.gif" alt="A butterfly visits Clawd"><br><b>Waiting for you</b><br>One of 26 small idles, every 40 seconds or so</td>
 <td align="center"><img src="docs/asleep.gif" alt="Clawd sleeps standing up"><br><b>Five quiet minutes</b><br>He falls asleep</td>
 <td align="center"><img src="docs/click.gif" alt="Clawd is clicked, smiles and waves"><br><b>You click him</b><br>A smile and a wave. The minis do it too</td>
 </tr>
 </table>
 
 <details>
-<summary><b>See all 24 idles</b></summary>
+<summary><b>See the idles</b></summary>
 <br>
 
-![All 24 idles, each with its name](docs/idles.gif)
+![24 of the idles, each with its name](docs/idles.gif)
+
+With no minis about and a wide enough window, these two take him right across to where they would be:
+
+![Clawd puts on one white glove and shiny shoes, moonwalks away and back, and strikes a pose](docs/moonwalk.gif)
+
+![Clawd trips over nothing, looks round to see who saw, and whistles his way home](docs/trip.gif)
 
 </details>
 
@@ -177,7 +183,7 @@ claude plugin test .
 | `hooks/cases.ts` | no connection, out of usage, a subagent that fails, a command left running, compacting |
 | `hooks/mail.ts` | the planes, calls and letters |
 | `hooks/post.ts` | when a message is played, and what cuts it short |
-| `hooks/idles.ts` | the 24 idles |
+| `hooks/idles.ts` | the 26 idles |
 | `hooks/arrivals.ts` | the nine ways he turns up |
 | `hooks/pixels.ts` | colours, sizes and drawing |
 | `hooks/clicks.ts` | how he and the minis answer a click |

@@ -87,7 +87,7 @@ const STORIES: [string, Story][] = [
 ]
 const PASTIMES = IDLES.map(({ name, lasts }, idle): [string, Story] => [name, { idle, frames: lasts * 3 }])
 /** In these there is something in front of him, whatever he has on. */
-const IN_FRONT = ['Hums a tune', 'Has a coffee', 'Sneezes', 'Sweeps up']
+const IN_FRONT = ['Hums a tune', 'Has a coffee', 'Sneezes', 'Sweeps up', 'Moonwalks']
 /** What is there with him goes by what he has on: headphones, or what comes down on him, and how far he ducks. */
 const GOES_BY_IT = ['Listens to music', 'Meets a butterfly', 'Catches a leaf on his head', 'Hides, then peeks', 'Blows a bubble']
 

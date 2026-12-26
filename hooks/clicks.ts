@@ -1,10 +1,10 @@
 import type { ClientPointerEvent } from 'claude-code'
 
 import { IDLES } from './idles'
-import { FRAMES_PER_TICK, hasMoment, timeOf, wake } from './motion'
+import { FRAMES_PER_TICK, hasMoment, isAway, timeOf, wake } from './motion'
 import type { Live } from './motion'
 import { CLAY, clicked, dressed, eyes, HAND, HEIGHT, INK, LEFT, LINE, paint, put } from './pixels'
-import { frame, HELPER_WIDTH, isScreenAct, PER_COLUMN, PER_ROW } from './scenes'
+import { frame, HELPER_WIDTH, isScreenAct, MOST_HELPERS, PER_COLUMN, PER_ROW } from './scenes'
 import type { Idle, Part, Scene } from './scenes'
 
 /**
@@ -68,7 +68,7 @@ const poseAt = (idle?: Idle): { pieces: Part[]; eyes?: string } => {
     if (y + 4 + paint.drop <= HEIGHT) pose.eyes = `${left} ${y}`
     return false
   }
-  pose.pieces = frame('idle', 0, 0, undefined, undefined, 0, idle).filter(([, , , , color]) => color === CLAY || color === HAND)
+  pose.pieces = frame('idle', 0, 0, undefined, { helpers: [], room: MOST_HELPERS }, 0, idle).filter(([, , , , color]) => color === CLAY || color === HAND)
   delete clicked.him
 
   return pose
@@ -78,8 +78,8 @@ const soon = (now: number, isIt: (t: number) => boolean): number | undefined =>
   Array.from({ length: LONGEST_WAIT + 1 }, (_, i) => now + i / FRAMES_PER_TICK).find(isIt)
 
 /** When one of his idles next has him standing straight. If that is too long, his eyes come round from where they are. */
-const restInIdle = ({ which }: Idle, now: number): number => {
-  const pose = (t: number): ReturnType<typeof poseAt> => poseAt({ which, t })
+const restInIdle = ({ which, free = 0 }: Idle, now: number): number => {
+  const pose = (t: number): ReturnType<typeof poseAt> => poseAt({ which, t, free })
   // With his back turned, or down out of sight or about to be, there is no face to smile with, so it waits until there is.
   let from = now
   while (pose(from).eyes === undefined || pose(from + LONGEST_WAIT / FRAMES_PER_TICK).eyes === undefined) {
@@ -137,7 +137,8 @@ export const press = (live: Live, room: number, event: ClientPointerEvent, draw:
   const x = (event.fine?.x ?? event.x + 0.5) * PER_COLUMN
   const y = (event.fine?.y ?? event.y + 0.5) * PER_ROW
   if (!parts.some(([left, top, w, h]) => x >= left && x < left + w && y >= top && y < top + h)) return
-  const his = room * HELPER_WIDTH
+  // Wherever he has wandered off to, no mini is there.
+  const his = isAway(live) ? 0 : room * HELPER_WIDTH
   if (event.button === 'right') return x >= his ? open() : undefined
   if (x >= his) return greetHim(live, parts, his)
   // The nearest to him comes first, wherever each has walked to.

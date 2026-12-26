@@ -45,7 +45,7 @@ const Clawd: ClientModule<Props, Drawn> = ({ room, everyone: kept, arrives, ...d
       frames = (frames + 1) % FRAMES_PER_TICK
       const isStill = surface.isMotionReduced
       // He only passes the time while there is someone to see it, and motion is welcome.
-      if (frames === 0) tick(live, surface.isWindowFocused && !isStill)
+      if (frames === 0) tick(live, surface.isWindowFocused && !isStill, fresh.room)
       deliver(live, fresh.room, isStill)
       move(live, fresh.room, isStill)
       step(live, isStill)

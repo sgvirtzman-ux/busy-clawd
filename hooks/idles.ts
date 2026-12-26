@@ -5,7 +5,16 @@ import type { Look } from './pixels'
  * Small ways to pass the time. Each is a few quiet seconds, close to him and no taller than his thoughts, and starts and
  * ends with him just standing there. When something comes up, `paint.into` falls from 1 to 0 and he puts it away.
  */
-export type Pastime = { name: string; lasts: number; draw: (t: number) => void }
+export type Pastime = {
+  name: string
+  lasts: number
+  /** `free` is how many pixels there are to his left for him to wander into: where the minis would be, while none is there. */
+  draw: (t: number, free: number) => void
+  /** Where one that wanders off has him then, in pixels off his own place. */
+  at?: (t: number, free: number) => number
+}
+/** How far to the left he is still in his own place, and can be back in it in a moment. */
+export const OWN = 20
 
 const PINK = '#ee8fb4'
 
@@ -29,14 +38,22 @@ type Pose = {
   dx?: number
   /** How far each foot is off the ground. */
   feet?: readonly [number, number, number, number]
+  /** How far each foot has slid along from under him, and what he has on it. */
+  slid?: readonly [number, number, number, number]
+  shoe?: (x: number, up: number) => void
   /** How far his mouth is open, and where the top of it is, if nothing is in its way there. */
   mouth?: readonly [size: number, y: number]
 }
-export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0], mouth }: Pose = {}): void => {
+export const him = ({ look = 'open', ex = 0, ey = 0, left = 0, right = 0, squash = 0, lean = 0, dx = 0, feet = [0, 0, 0, 0], slid = [0, 0, 0, 0], shoe, mouth }: Pose = {}): void => {
   const { into } = paint
   const at = (dx + lean) * into
   const give = Math.round(squash * into)
-  ;([2, 6, 16, 20] as const).forEach((q, i) => r(12 + dx * into + q, 43, 2, 5 - Math.round((feet[i] ?? 0) * into), CLAY))
+  ;([2, 6, 16, 20] as const).forEach((q, i) => {
+    const x = 12 + dx * into + q + Math.round((slid[i] ?? 0) * into)
+    const up = Math.round((feet[i] ?? 0) * into)
+    r(x, 43, 2, 5 - up, CLAY)
+    shoe?.(x, up)
+  })
   stub(8 + at, 36 - left * into + give)
   stub(35 + at, 36 - right * into + give, true)
   body(12 + at, 28 + give, 16 - give)
@@ -73,6 +90,158 @@ const note = (x: number, y: number, isWhole: boolean): void => {
   if (!isWhole) return
   r(x + 2, y, 1, 5, LINE)
   r(x + 3, y, 2, 1, LINE)
+}
+
+/** Him with his front gone `slide` pixels round to one side: past 12 he has his back to us. */
+const turning = (slide: number, pose: Pose = {}): void => {
+  const dx = Math.round((pose.dx ?? 0) * paint.into)
+  const high = 32 + Math.round((pose.squash ?? 0) * paint.into)
+  paint.turned = Math.round(slide)
+  him({ ...pose, look: 'none' })
+  within(12 + dx, 0, 36 + dx, 48, () => dressed.face?.(16 + dx + slide, high, 14))
+  paint.turned = 0
+  const [from, to] = dressed.view ?? [0, 24]
+  ;[16, 30].forEach(x => {
+    const at = x + slide
+    if (at >= 12 + Math.max(1, from) && at <= 10 + Math.min(23, to)) r(at + dx, high, 2, 4, INK)
+  })
+}
+/** A step every other tenth of a second, for his feet as he walks. */
+const walking = (t: number, isWalking: boolean): readonly [number, number, number, number] => {
+  const up = (side: number): number => (isWalking && Math.floor(t / 2) % 2 === side ? 2 : 0)
+
+  return [up(0), up(1), up(0), up(1)]
+}
+
+// ---- The moonwalk ----
+
+/** When he has his shoes and his glove on and sets off, and when he is back. */
+const [SETS_OFF, IS_BACK] = [12, 92] as const
+/** How much of each crossing he glides. For the rest of it he spins round to face the other way. */
+const GLIDES = 0.78
+/** Once there and back if there is somewhere to go, and otherwise a few times on the spot. */
+const crossings = (free: number): number => (free > 0 ? 2 : 6)
+/** Which crossing he is on, and how far into it. */
+const crossing = (t: number, free: number): readonly [n: number, p: number] => {
+  const all = (Math.max(0, Math.min(IS_BACK - SETS_OFF, t - SETS_OFF)) / (IS_BACK - SETS_OFF)) * crossings(free)
+  const n = Math.min(crossings(free) - 1, Math.floor(all))
+
+  return [n, all - n]
+}
+const moonwalkAt = (t: number, free: number): number => {
+  const [n, p] = crossing(t, free)
+  const gone = ease(p, 0, GLIDES)
+
+  return -Math.min(140, 12 + free) * (n % 2 === 0 ? gone : 1 - gone)
+}
+const twinkle = (x: number, y: number, isBig: boolean): void => {
+  r(x, y, 1, 1, PAPER)
+  if (!isBig) return
+  r(x - 2, y, 2, 1, GOLD)
+  r(x + 1, y, 2, 1, GOLD)
+  r(x, y - 2, 1, 2, GOLD)
+  r(x, y + 1, 1, 2, GOLD)
+}
+const moonwalk = (t: number, free: number): void => {
+  const dx = moonwalkAt(t, free)
+  const [n, p] = crossing(t, free)
+  const isOff = isIn(t, SETS_OFF, IS_BACK)
+  const isGliding = isOff && p < GLIDES
+  // He faces away from where he is going, which is the whole trick.
+  const faces = n % 2 === 0 ? 1 : -1
+  const has = during(t, 2, 109, 6) * paint.into
+  // One foot lies flat and slides back under him, while the other is up on its toe.
+  const steps = Math.abs(dx) / (free > 0 ? 9 : 3)
+  const slides = Math.floor(steps) % 2
+  const by = steps % 1 < 0.5 ? 1 : -1
+  const foot = (side: number): number => (isGliding ? faces * (side === slides ? by : -by) : 0)
+  const onToe = (side: number): number => (isGliding && side !== slides ? 1 : 0)
+  // At the end he is up on all his toes, with his glove in the air.
+  const pose = during(t, IS_BACK, 105, 3)
+  const right = 10 * pose
+  const squash = -3 * pose
+  const lean = isGliding ? faces * during(p, 0, GLIDES, 0.12) : 0
+  const it: Pose = {
+    dx,
+    lean,
+    right,
+    squash,
+    ex: isGliding ? 3 * faces : 0,
+    ey: isIn(t, 3, 11) ? 3 : 0,
+    look: pose > 0.5 ? 'happy' : 'open',
+    feet: pose > 0.5 ? [1, 1, 1, 1] : [onToe(0), onToe(1), onToe(0), onToe(1)],
+    slid: [foot(0), foot(1), foot(0), foot(1)],
+    shoe: (x, up) => {
+      const high = Math.round(3 * has)
+      if (high === 0) return
+      const toe = faces > 0 ? x : x - 1
+      // White socks, or nobody would look at his feet.
+      if (high === 3) r(x, 45 - up, 2, 1, PAPER)
+      // So shiny that they show on black as well.
+      r(x, 48 - Math.min(2, high) - up, 2, 2, GRAY)
+      r(toe, 47, 3, 1, INK)
+      if (high === 3) r(faces > 0 ? x + 2 : x - 1, 46, 1, 1, PALE)
+    },
+  }
+  // Round once at each end if he has gone anywhere, and only a glance the other way if not.
+  const spin = isOff && free > 0 && p >= GLIDES ? (p - GLIDES) / (1 - GLIDES) : 0
+  if (spin > 0) turning((spin < 0.5 ? spin * 48 : (spin - 1) * 48) * faces * paint.into, it)
+  else him(it)
+
+  // One glove only. It goes on from his fingertips.
+  const wide = Math.round(4 * has)
+  if (wide === 0) return
+  const { into } = paint
+  const x = 41 - wide + Math.round((dx + lean) * into)
+  const y = 36 - Math.round(right * into) + Math.round(squash * into)
+  edge(x, y - 1, wide, 5)
+  r(x, y - 1, wide, 5, PAPER)
+  if (wide < 4) return
+  const glint = Math.floor(t / 2)
+  r(x + pick([0, 2, 1, 3], glint), y + pick([0, 2, 3, 1], glint), 1, 1, BLUE)
+  r(x + pick([3, 1, 2, 0], glint), y + pick([2, 0, 1, 3], glint), 1, 1, GOLD)
+  if (into === 1 && (isIn(t, 8, 11) || isIn(t, 96, 102))) twinkle(x + 3, y - 3, isIn(t, 9, 10) || isIn(t, 97, 101))
+}
+
+// ---- The trip ----
+
+const TRIPS = 34
+/** With nowhere to go he only takes a step or two, and manages it all the same. */
+const tripsFrom = (free: number): number => (free > 0 ? 2 : 26)
+const tripAt = (t: number, free: number): number => {
+  const from = tripsFrom(free)
+  const far = free > 0 ? Math.min(70, 1 + free) : 4
+  // Further than he meant to.
+  const lurch = (free > 0 ? 8 : 5) * (1 - (1 - Math.max(0, Math.min(1, (t - TRIPS) / 6))) ** 2)
+
+  return -far * (1 - (1 - Math.min(1, Math.max(0, t - from) / (TRIPS - from))) ** 1.2) * (1 - ease(t, 80, 107)) - lurch * (1 - ease(t, 80, 107))
+}
+const trip = (t: number, free: number): void => {
+  const dx = tripAt(t, free)
+  const isFalling = isIn(t, TRIPS, 42)
+  const over = ease(t, TRIPS - 1, TRIPS + 3) - ease(t, 40, 44)
+  const flail = isFalling ? 3 * wave(t, 2.5) : 0
+  const isHome = t >= 80
+  // It never happened. He looks to see whether anyone saw, has a word with the floor, and whistles all the way home.
+  const ex = isIn(t, 1, TRIPS) ? -3 : isIn(t, 49, 55) ? -3 : isIn(t, 57, 63) ? 3 : isIn(t, 66, 74) ? 3 : isIn(t, 79, 107) ? 3 : 0
+  him({
+    dx,
+    ex,
+    ey: isFalling ? 2 : isIn(t, 66, 74) ? 3 : isIn(t, 81, 105) ? -1 : 0,
+    look: isIn(t, 55, 57) || isIn(t, 64, 66) ? 'shut' : isIn(t, 74, 79) ? 'happy' : 'open',
+    lean: -3 * over,
+    squash: 4 * over - 2 * during(t, 43, 50, 2),
+    left: 9 * over + flail,
+    right: 9 * over - flail,
+    slid: [0, 0, 0, isFalling ? -1 : 0],
+    feet: isFalling ? [0, 0, 3 - (Math.floor(t) % 2) * 2, 3] : walking(t, isIn(t, tripsFrom(free), TRIPS) || isIn(t, 81, 106)),
+  })
+  if (isHome) {
+    ;[80, 91].forEach((from, i) => {
+      const u = t - from
+      if (u > 0 && u < 14 && paint.into > 0.5) note(41 + dx * paint.into + i * 2 + wave(u, 9), 29 - u * 0.7, u > 1.5 && u < 12.5 && paint.into === 1)
+    })
+  }
 }
 
 export const IDLES: readonly Pastime[] = [
@@ -318,15 +487,7 @@ export const IDLES: readonly Pastime[] = [
     draw: t => {
       // His eyes slide round one side, out of sight, and back from the other.
       const slide = (t < 8 ? ease(t, 2, 8) * 7 : t > 46 ? -7 * (1 - ease(t, 46, 53)) : 24) * paint.into
-      paint.turned = Math.round(slide)
-      him({ look: 'none', lean: isIn(t, 14, 40) ? wave(t, 13) : 0 })
-      within(12, 0, 36, 48, () => dressed.face?.(16 + slide, 32, 14))
-      paint.turned = 0
-      const [from, to] = dressed.view ?? [0, 24]
-      ;[16, 30].forEach(x => {
-        const at = x + slide
-        if (at >= 12 + Math.max(1, from) && at <= 10 + Math.min(23, to)) r(at, 32, 2, 4, INK)
-      })
+      turning(slide, { lean: isIn(t, 14, 40) ? wave(t, 13) : 0 })
     },
   },
   {
@@ -362,4 +523,6 @@ export const IDLES: readonly Pastime[] = [
       if (isIn(t, 10, 66) && paint.into > 0.5) times(3, i => r(50 + i * 3 + ((t + i * 5) % 10) * 0.6, 46 - ((t + i * 3) % 10) * 0.3, 1, 1, LINE))
     },
   },
+  { name: 'Moonwalks', lasts: 110, draw: moonwalk, at: moonwalkAt },
+  { name: 'Trips over nothing', lasts: 110, draw: trip, at: tripAt },
 ]

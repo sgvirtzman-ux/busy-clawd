@@ -152,7 +152,7 @@ test('clicked while he stands about, he smiles and waves for one to two seconds,
   expect(isGreeting(him.live)).toBe(false)
 })
 
-const SMILERS = ['Waves', 'Meets a butterfly', 'Watches a sprout grow']
+const SMILERS = ['Waves', 'Meets a butterfly', 'Watches a sprout grow', 'Moonwalks']
 test('clicked during any of his idles, he only smiles, and the idle goes on undisturbed', { timeoutMs: 30_000 }, () => {
   IDLES.forEach(({ name, lasts }, which) => {
     // In two of them his face is out of sight for a while, so his smile comes when it shows again.

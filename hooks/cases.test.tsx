@@ -424,7 +424,8 @@ test('whenever the compaction is over he makes one last press, smiles if it work
       let wasFlat = started >= 10 && started < 15
       tell(at('idle', { isCompacted }))
       play(95, parts => {
-        const jump = differenceOf(before, parts, WIDTH)
+        // Once he passes the time there is no last picture to go by any more.
+        const jump = live.idle === undefined ? differenceOf(before, parts, WIDTH) : 0
         expect([when, frames, jump, jump <= A_LANDING]).toEqual([when, frames, jump, true])
         scenes.add(live.scene)
         if (live.scene === 'compact') frames += 1

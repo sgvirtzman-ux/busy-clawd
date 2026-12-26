@@ -4,8 +4,8 @@ import { canGetOff, canLookUp, GIVES_OUT, isGesturing, LAST_PRESS, ROUND, showsE
 import type { LeftOn, Press } from './cases'
 import { holdsWork, isReading } from './mail'
 import type { Plane, Reading, Show } from './mail'
-import { IDLES } from './idles'
-import { handsRest, HEIGHT, isScreenAct, JUMP, restOf } from './scenes'
+import { IDLES, OWN } from './idles'
+import { handsRest, HEIGHT, HELPER_WIDTH, isScreenAct, JUMP, restOf } from './scenes'
 import type { Between, Helper, Idle, Scene, Shown } from './scenes'
 import { isSameLook, NOBODY, NOTHING } from './wardrobe'
 
@@ -212,8 +212,10 @@ export const seatOf = (scene: Scene, computer: number): number => (scene === 'th
 export const isSameSeat = (live: Live): boolean => seatOf(live.scene, live.computer) === seatOf(live.wanted, live.doing.computer)
 /** Whether he only goes down to put something else on, and comes up at the same thing again. */
 const isDressing = (live: Live): boolean => live.isChanging === true && live.wanted === live.scene && isSameSeat(live)
+/** Whether he has wandered off out of his own place, to where the minis would be. */
+export const isAway = ({ idle }: Live): boolean => idle !== undefined && idle.away === undefined && (IDLES[idle.which]?.at?.(idle.t, idle.free ?? 0) ?? 0) < -OWN
 /** Whether he is on his feet, and not on his way down to his desk. */
-const isOnFeet = (live: Live): boolean => seatOf(live.scene, 0) === -1 && (live.swap === undefined || live.swap >= DUCK || isDressing(live))
+const isOnFeet = (live: Live): boolean => seatOf(live.scene, 0) === -1 && (live.swap === undefined || live.swap >= DUCK || isDressing(live) || (isSameSeat(live) && isAway(live)))
 /** Whether the little terminal is still showing how its command went, and going to his desk would take it away. */
 const isShowingEnd = ({ leftOn, scene, wanted }: Live): boolean =>
   leftOn?.over !== undefined && leftOn.over < showsEnd(leftOn.how) && seatOf(scene, 0) === -1 && seatOf(wanted, 0) !== -1
@@ -350,7 +352,7 @@ export const wake = (live: Live): void => {
 }
 
 /** Passes the time while there is nothing to do: a small thing now and then, and none while nobody is looking. */
-const passTime = (live: Live, isWatched: boolean): void => {
+const passTime = (live: Live, isWatched: boolean, room: number): void => {
   if (live.idle !== undefined) {
     if (live.idle.away !== undefined) return
     live.idle.t += 1
@@ -361,7 +363,8 @@ const passTime = (live: Live, isWatched: boolean): void => {
   else if (isWatched) {
     const fresh = IDLES.map((_, i) => i).filter(i => !live.lately.includes(i))
     const which = fresh[Math.floor(Math.random() * fresh.length)] ?? 0
-    live.idle = { which, t: 0 }
+    // He only goes where the minis would be while there are none.
+    live.idle = { which, t: 0, free: live.helpers.length === 0 ? room * HELPER_WIDTH : 0 }
     live.lately = [which, ...live.lately].slice(0, REMEMBERS)
   }
 }
@@ -389,6 +392,12 @@ const moveOn = (live: Live): void => {
     if (live.scene === 'think' && live.cover === undefined) recall(live)
     return
   }
+  // Too far off to be back in time, he goes down where he is and comes up where he is wanted.
+  if (isAway(live)) {
+    if (!isHeld(live)) live.swap = 0
+    else passTime(live, false, 0)
+    return
+  }
   // He starts finishing before the least time is up, so that a quick step doesn't hold up the next.
   const early = isScreenAct(live.scene) ? FINISH : hasAloft(live.scene) ? ALOFT : 0
   if (live.finishing === undefined) {
@@ -411,7 +420,7 @@ export const isExpecting = ({ post, planes, show }: Live, id: number): boolean =
 /** Whether a helper reads a message, or is still down waiting for one. Its own work, and going away, come after that. */
 const isWithMessage = ({ awaits, reads }: Mini): boolean => awaits === true || reads !== undefined
 /** Everything but moving about, a tenth of a second at a time. */
-export const tick = (live: Live, isWatched = true): void => {
+export const tick = (live: Live, isWatched = true, room = 0): void => {
   live.helpers.forEach(helper => {
     if ((helper.cut === undefined || (helper.leaving ?? 0) < 0) && !isWithMessage(helper)) helper.age += 1
     blink(helper.lids)
@@ -435,7 +444,7 @@ export const tick = (live: Live, isWatched = true): void => {
   if ((live.scene === 'pause' || live.scene === 'lost') && live.wanted === live.scene && live.since >= PAUSE_FOR) live.wanted = 'idle'
   if (live.scene === 'spent' && live.wanted === 'spent' && live.since >= ASLEEP_AFTER) live.wanted = 'sleep'
   if (live.scene === 'idle' && live.wanted === 'idle') {
-    passTime(live, isWatched)
+    passTime(live, isWatched, room)
     if (live.since >= ASLEEP_AFTER && live.idle === undefined) live.wanted = 'sleep'
   }
 
@@ -636,7 +645,8 @@ export const move = (live: Live, room: number, isStill: boolean): void => {
     else if (helper.risen === 0) {
       // Out of sight until there is a place free, then up into it, just after the one before.
       Object.assign(helper, { place: i, from: i, to: i })
-      if (i < room && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
+      // Nor under him, if he is standing there.
+      if (i < room && !isAway(live) && (helper.leaving === undefined || helper.reads !== undefined) && helper.awaits !== true && (before === undefined || (before.place <= i - 1 && before.risen >= APART))) helper.risen = 1
     } else {
       if (helper.risen < RISE) helper.risen += 1
       if (helper.to !== i) Object.assign(helper, { from: helper.place, to: i, walked: 0 })
@@ -674,7 +684,7 @@ export const isMoving = (live: Live): boolean =>
   live.helpers.some(({ risen, walked, leaving, reads, changing }) => (risen > 0 && risen < RISE) || walked < WALK || leaving !== undefined || reads !== undefined || changing !== undefined)
 /** What he is passing the time with, drawn as finely as his jump. Once he is putting it away it goes no further. */
 export const idleOf = ({ idle, part }: Live): Idle | undefined =>
-  idle && (idle.away === undefined ? { which: idle.which, t: idle.t + part } : { which: idle.which, t: idle.t, into: 1 - stroll(idle.away / PUT_AWAY) })
+  idle && (idle.away === undefined ? { which: idle.which, t: idle.t + part, free: idle.free ?? 0 } : { which: idle.which, t: idle.t, free: idle.free ?? 0, into: 1 - stroll(idle.away / PUT_AWAY) })
 /** The time to draw him at. Only the jump and a few other movements are drawn finer than a tenth of a second. */
 export const timeOf = (live: Live): number => live.since + (isJumping(live) || isGesturing(live.scene, live.since) ? live.part : 0)
 /** The little terminal as it is to be drawn. */

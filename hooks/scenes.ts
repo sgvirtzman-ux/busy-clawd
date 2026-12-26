@@ -614,8 +614,8 @@ const helperAt = (left: number, helper: Helper, { color, worn: on }: Known): voi
 }
 export const isScreenAct = (scene: Scene): scene is ScreenAct => Object.hasOwn(SCREENS, scene)
 
-/** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. */
-export type Idle = { which: number; t: number; into?: number }
+/** Which way he is passing the time, how far into it he is, in tenths of a second, and how much he is still at it, from 1 to 0. `free` is how far there was to wander when he began. */
+export type Idle = { which: number; t: number; into?: number; free?: number }
 /** Every agent at work, and how many of them there is room for beside him. */
 export type Crew = { helpers: readonly Helper[]; room: number }
 const ALONE: Crew = { helpers: [], room: 0 }
@@ -764,7 +764,8 @@ export const frame = (scene: Scene, t: number, computer: number, shown?: Shown, 
     if (passing === undefined || idle === undefined) stand(isGlad ? 'happy' : 'open', isCalled ? -3 : isGlad ? 1 : over !== undefined ? 3 : 0)
     else {
       paint.into = idle.into ?? 1
-      passing.draw(idle.t)
+      // In a window that has become narrower there is less of it.
+      passing.draw(idle.t, Math.min(idle.free ?? 0, his))
       paint.into = 1
     }
   }
